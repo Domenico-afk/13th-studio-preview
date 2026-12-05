@@ -889,10 +889,12 @@ updateIntro();
     }
 
     const targetRect = targetStar.getBoundingClientRect();
+    const targetDocumentY = targetRect.top + targetRect.height / 2 + scrollY;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - viewport);
     const finalPoint = {
       x: targetRect.left + targetRect.width / 2 + scrollX,
-      y: targetRect.top + targetRect.height / 2 + scrollY,
-      at: targetRect.top + targetRect.height / 2 + scrollY - viewport * .4,
+      y: targetDocumentY,
+      at: Math.min(targetDocumentY - viewport * .4, maxScroll),
       color: getComputedStyle(targetStar).color,
       width: targetRect.width,
       height: targetRect.height,
@@ -901,13 +903,14 @@ updateIntro();
     points.push(finalPoint);
 
     const span = Math.max(1, finalPoint.at - gate);
-    const minimumGap = Math.min(viewport * .1, span / (points.length + 1) * .55);
+    const segmentCount = points.length - 1;
+    const minimumGap = Math.min(viewport * .1, span / segmentCount * .55);
     for (let index = 1; index < points.length - 1; index++) {
       const lower = points[index - 1].at + minimumGap;
-      const upper = finalPoint.at - minimumGap * (points.length - 1 - index);
+      const remainingSegments = points.length - 1 - index;
+      const upper = finalPoint.at - minimumGap * remainingSegments;
       points[index].at = clamp(points[index].at, lower, Math.max(lower, upper));
     }
-    finalPoint.at = Math.max(finalPoint.at, points[points.length - 2].at + 1);
     return points;
   }
 
