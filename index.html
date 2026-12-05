@@ -940,7 +940,14 @@ updateIntro();
       height: targetRect.height,
       target: true
     };
-    points.push(finalPoint);
+    // Let the trail approach the contact star from the open right gutter,
+    // so the last diagonal does not cut across the headline.
+    points.push({
+      x: Math.min(finalPoint.x + baseStarWidth() * 1.1, innerWidth - baseStarWidth() * .35 + scrollX),
+      y: finalPoint.y - viewport * .17,
+      at: Math.max(gate + 1, finalPoint.at - viewport * .17),
+      color: finalPoint.color
+    }, finalPoint);
 
     const span = Math.max(1, finalPoint.at - gate);
     const segmentCount = points.length - 1;
