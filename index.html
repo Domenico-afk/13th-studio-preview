@@ -659,7 +659,7 @@ header > a:last-child {
   padding-bottom: calc(clamp(10px, 2vh, 20px) + var(--safe-bottom));
 }
 
-/* V77 — carry the studio star through the reading path */
+/* V78 — keep the finished agency star as the scroll traveller */
 #scroll-path-star {
   position:fixed;
   z-index:4;
@@ -784,7 +784,9 @@ function updateIntro() {
 
   const word = agency.getBoundingClientRect();
   const em = parseFloat(getComputedStyle(agency).fontSize);
-  const end = opening.getBoundingClientRect().right - word.left - .61 * em;
+  const desiredEnd = word.width + .24 * em;
+  const safeEnd = opening.getBoundingClientRect().right - word.left - .61 * em;
+  const end = Math.min(desiredEnd, safeEnd);
   const distance = Math.max(0, end) * strike;
   const clearOfWord = progress((distance - word.width) / Math.max(1, end - word.width));
   opening.style.setProperty('--spark-center-x', distance + 'px');
@@ -819,7 +821,7 @@ reducedMotion.addEventListener?.('change', updateIntro);
 updateIntro();
 
 
-/* V77 — scroll-synchronised star path from the opening to the contact title */
+/* V78 — continuous, size-locked star path from the opening to contact */
 (() => {
   const pathStar = document.querySelector('#scroll-path-star');
   const trailSvg = document.querySelector('#scroll-path-trail');
@@ -843,7 +845,7 @@ updateIntro();
     const t = clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
   };
-  const baseStarWidth = () => clamp(innerWidth * .028, 22, 40);
+  const fallbackStarWidth = () => clamp(innerWidth * .028, 22, 40);
   const sectionColor = element => {
     const section = element.closest('section');
     if (section?.classList.contains('light')) return '#011c39';
@@ -851,7 +853,7 @@ updateIntro();
     return '#e1e6ee';
   };
 
-  function textPoint(element) {
+  function textPoint(element, width, height) {
     const range = document.createRange();
     range.selectNodeContents(element);
     const fragments = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
@@ -870,8 +872,6 @@ updateIntro();
     }
     bands.sort((a, b) => a.top - b.top);
     const line = bands[bands.length - 1] || element.getBoundingClientRect();
-    const width = baseStarWidth();
-    const height = width * 290 / 230;
     const gutter = clamp(innerWidth * .025, 9, 28);
     const margin = clamp(innerWidth * .045, 14, 56);
     let x;
@@ -899,6 +899,12 @@ updateIntro();
     updateIntro();
     const sourceSvg = sourceStar.querySelector('svg') || sourceStar;
     const sourceRect = sourceSvg.getBoundingClientRect();
+    const starSize = {
+      width: sourceRect.width || fallbackStarWidth(),
+      height: sourceRect.height || fallbackStarWidth() * 290 / 230
+    };
+    pathStar.style.width = `${starSize.width}px`;
+    pathStar.style.height = `${starSize.height}px`;
     const sourcePoint = {
       x: sourceRect.left + sourceRect.width / 2 + scrollX,
       y: sourceRect.top + sourceRect.height / 2 + scrollY,
@@ -920,10 +926,11 @@ updateIntro();
     }
     const points = [sourcePoint];
     points.trailOrigin = trailOrigin;
+    points.starSize = starSize;
     const viewport = innerHeight;
 
     for (const element of titleElements) {
-      const point = textPoint(element);
+      const point = textPoint(element, starSize.width, starSize.height);
       point.at = point.y - viewport * .4;
       points.push(point);
     }
@@ -943,7 +950,7 @@ updateIntro();
     // Let the trail approach the contact star from the open right gutter,
     // so the last diagonal does not cut across the headline.
     points.push({
-      x: Math.min(finalPoint.x + baseStarWidth() * 1.1, innerWidth - baseStarWidth() * .35 + scrollX),
+      x: Math.min(finalPoint.x + starSize.width * 1.1, innerWidth - starSize.width * .35 + scrollX),
       y: finalPoint.y - viewport * .17,
       at: Math.max(gate + 1, finalPoint.at - viewport * .17),
       color: finalPoint.color
@@ -1055,11 +1062,16 @@ updateIntro();
     const final = points[points.length - 1];
     if (scrollY >= final.at) {
       traceTrail(points, points.length - 2, 1);
+      pathStar.style.width = `${points.starSize.width}px`;
+      pathStar.style.height = `${points.starSize.height}px`;
+      pathStar.style.left = `${final.x - scrollX}px`;
+      pathStar.style.top = `${final.y - scrollY}px`;
+      pathStar.style.color = final.color;
       trailSvg.style.color = final.color;
       trailSvg.style.opacity = '.76';
-      pathStar.style.opacity = '0';
+      pathStar.style.opacity = '1';
       sourceStar.style.opacity = '0';
-      targetStar.style.opacity = '1';
+      targetStar.style.opacity = '0';
       return;
     }
 
@@ -1072,27 +1084,15 @@ updateIntro();
     const t = clamp((scrollY - a.at) / Math.max(1, b.at - a.at), 0, 1);
     const position = sampleCurve(bezierCurve(points, segment), t);
     traceTrail(points, segment, t);
-    const baseWidth = baseStarWidth();
-    let width = baseWidth;
-    let height = baseWidth * 290 / 230;
-    let handoff = 0;
-
-    if (segment === points.length - 2) {
-      const grow = smooth((t - .72) / .28);
-      width += (final.width - width) * grow;
-      height += (final.height - height) * grow;
-      handoff = smooth((t - .84) / .16);
-    }
-
-    pathStar.style.width = `${width}px`;
-    pathStar.style.height = `${height}px`;
+    pathStar.style.width = `${points.starSize.width}px`;
+    pathStar.style.height = `${points.starSize.height}px`;
     pathStar.style.left = `${position.x - scrollX}px`;
     pathStar.style.top = `${position.y - scrollY}px`;
     pathStar.style.color = t > .82 && segment === points.length - 2 ? final.color : a.color;
     trailSvg.style.color = pathStar.style.color;
-    trailSvg.style.opacity = String(.84 - handoff * .08);
-    pathStar.style.opacity = String(1 - handoff);
-    targetStar.style.opacity = String(handoff);
+    trailSvg.style.opacity = '.84';
+    pathStar.style.opacity = '1';
+    targetStar.style.opacity = '0';
   }
 
   function scheduleDraw() {
