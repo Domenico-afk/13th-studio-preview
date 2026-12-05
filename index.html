@@ -1006,6 +1006,7 @@ updateIntro();
   addEventListener('scroll', scheduleDraw, {passive:true});
   addEventListener('resize', () => { route = null; scheduleDraw(); });
   motionPreference.addEventListener?.('change', () => { route = null; scheduleDraw(); });
+  document.fonts?.ready.then(() => { route = null; scheduleDraw(); });
   scheduleDraw();
 })();
 </script></html>
